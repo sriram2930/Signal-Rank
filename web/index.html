@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignalRank · Early signal on global news</title>
+<meta name="description" content="SignalRank ranks fresh GDELT news events by whether they will keep spreading across new publishers. Real Spark GBT model, scored in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M7 20c3 0 3-8 6-8s3 8 6 8 3-8 6-8' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('sr_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="side" id="side">
+    <a class="brand" href="#ranked" aria-label="SignalRank home">
+      <span class="logo"><svg viewBox="0 0 32 32" width="18" height="18"><path d="M5 20c3 0 3-9 6-9s3 9 6 9 3-9 6-9 2 5 4 5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="bname">SignalRank</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <small class="nlabel">Monitor</small>
+      <button data-tab="ranked" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Event feed</span></button>
+      <button data-tab="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span>Map</span></button>
+      <button data-tab="trends"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg><span>Analytics</span></button>
+      <button data-watch="1"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><span>Watchlist</span><em class="badge" id="wc">0</em></button>
+      <small class="nlabel">Intelligence</small>
+      <button data-tab="model"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg><span>Model</span></button>
+      <button data-tab="try"><svg viewBox="0 0 24 24"><path d="M5 5v14M12 5v14M19 5v14"/><circle cx="5" cy="9" r="2" class="f"/><circle cx="12" cy="15" r="2" class="f"/><circle cx="19" cy="8" r="2" class="f"/></svg><span>Simulator</span></button>
+    </nav>
+    <div class="sfoot">
+      <div class="status"><span class="dot"></span><div><b id="asofTitle">Loading…</b><small id="asofText"></small></div></div>
+      <button class="theme" id="theme" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg><svg viewBox="0 0 24 24" class="moon"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span>Theme</span></button>
+    </div>
+  </aside>
+
+  <div class="mainwrap">
+    <header class="topbar">
+      <div class="ptitle"><h1 id="pageTitle">Event feed</h1><p id="pageSub">Events most likely to keep spreading, ranked by the model.</p></div>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Search headlines, outlets, places" autocomplete="off"><kbd>/</kbd></label>
+      <button class="btn" id="export" title="Download the current list as CSV"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Export</button>
+    </header>
+
+    <main>
+      <section class="kpis" id="kpis" aria-live="polite"></section>
+
+      <section class="view on" id="v-ranked">
+        <div class="filters">
+          <label class="sel"><span>Sort</span><select id="fSort"><option value="score">Highest confidence</option><option value="reach">Widest first-hour reach</option><option value="new">Newest first</option></select></label>
+          <label class="sel"><span>Event type</span><select id="fType"></select></label>
+          <label class="sel"><span>Country</span><select id="fCountry"></select></label>
+          <label class="rng"><span>Min confidence <b id="minScoreV">0%</b></span><input id="minScore" type="range" min="0" max="1" step="0.01" value="0"></label>
+          <label class="chk"><input id="onlyWatch" type="checkbox"><i></i><span>Watchlist only</span></label>
+          <button class="link" id="reset" hidden>Clear filters</button>
+        </div>
+        <div class="table" role="table" aria-label="Ranked events">
+          <div class="thead" role="row"><span></span><span>Story</span><span>Signal</span><span>First-hour reach</span><span>Region</span><span>First seen</span></div>
+          <div id="list" role="rowgroup"></div>
+        </div>
+        <div class="more"><button class="btn" id="more">Show more</button><span class="hint" id="count"></span></div>
+        <p class="note">Headlines are rebuilt from article URLs. Similar stories from several outlets are grouped. The snapshot holds the 400 top-scoring events of the last 36 hours of data.</p>
+      </section>
+
+      <section class="view" id="v-map">
+        <div class="card mapcard">
+          <div class="mapbar">
+            <div><h2>Where the signal is</h2><p>Each dot is a scored event. Size and colour follow the model confidence.</p></div>
+            <div class="zoom"><button class="btn icon" id="zin" aria-label="Zoom in">+</button><button class="btn icon" id="zout" aria-label="Zoom out">&minus;</button><button class="btn sm" id="zreset">Reset</button></div>
+          </div>
+          <div class="mapwrap"><svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg><div class="tip" id="tip"></div></div>
+          <div class="legend"><span>Lower</span><span class="ramp"></span><span>Higher</span><span class="hint">Scroll to zoom, drag to pan, click a dot for details</span></div>
+        </div>
+      </section>
+
+      <section class="view" id="v-trends">
+        <div class="grid2">
+          <div class="card wide"><h2>Flagged events per hour</h2><p>Bars: events the model expects to spread. Line: average score of all events that hour.</p><div id="cHourly" class="chart"></div></div>
+          <div class="card"><h2>Flagged by country</h2><p>Top places in the current window.</p><div id="cCountry"></div></div>
+          <div class="card"><h2>Flagged by event type</h2><p>CAMEO root category.</p><div id="cType"></div></div>
+        </div>
+      </section>
+
+      <section class="view" id="v-model">
+        <div class="grid2">
+          <div class="card wide"><h2>The model beats &ldquo;just count publishers&rdquo;</h2><p>Held-out weekend (24&ndash;25 Oct). PR-AUC with 95% bootstrap interval. Higher is better.</p><div id="cModels"></div></div>
+          <div class="card"><h2>What it looks at</h2><p>Gradient-boosted trees on features from the first 60 minutes.</p><div id="cImp"></div></div>
+          <div class="card"><h2>The honest weak spot</h2><p>Share of all important events by how many publishers had them at hour one.</p><div id="cBuckets"></div></div>
+          <div class="card stats3 wide" id="proof"></div>
+          <div class="card wide flow">
+            <h2>How a score is made</h2>
+            <ol>
+              <li><b>1 &middot; Ingest</b><span>GDELT events, mentions and GKG every 15 minutes</span></li>
+              <li><b>2 &middot; Wait one hour</b><span>Only data a real system would have at that time</span></li>
+              <li><b>3 &middot; Features</b><span>Publishers, mentions, languages, tone, place, publisher reach</span></li>
+              <li><b>4 &middot; GBT</b><span>40 trees return P(at least 3 new publishers in 48 h)</span></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="v-try">
+        <div class="grid2 try">
+          <div class="card">
+            <h2>Describe an event</h2>
+            <p>The inputs a newsroom would see in the first hour. Scored locally by the real trained model.</p>
+            <div class="presets" id="presets"></div>
+            <div class="form">
+              <label class="f"><span>Publishers in hour 1 <b id="o_src">3</b></span><input id="i_src" type="range" min="1" max="40" step="1" value="3"></label>
+              <label class="f"><span>Mentions in hour 1 <b id="o_m">6</b></span><input id="i_m" type="range" min="1" max="120" step="1" value="6"></label>
+              <label class="f"><span>Languages <b id="o_lang">1</b></span><input id="i_lang" type="range" min="1" max="8" step="1" value="1"></label>
+              <label class="f"><span>Average tone <b id="o_tone">-2.0</b></span><input id="i_tone" type="range" min="-10" max="10" step="0.5" value="-2"></label>
+              <label class="f"><span>Goldstein scale <b id="o_gold">-3.0</b></span><input id="i_gold" type="range" min="-10" max="10" step="0.5" value="-3"></label>
+              <label class="f"><span>Reach of first publishers <b id="o_prior">0.10</b></span><input id="i_prior" type="range" min="0" max="0.6" step="0.01" value="0.10"></label>
+              <label class="f sel"><span>Event type</span><select id="i_type"></select></label>
+              <label class="f sel"><span>Country</span><select id="i_country"></select></label>
+            </div>
+          </div>
+          <div class="card result">
+            <div class="gauge" id="gauge"><div class="gin"><b id="gScore">0.00</b><span id="gVerdict">&mdash;</span></div></div>
+            <div class="thr">Decision threshold <b id="thrV"></b> &middot; tuned for best F1 on validation</div>
+            <h3>Score as publishers grow</h3>
+            <div id="cSweep" class="chart sm"></div>
+            <p class="hint">Other inputs held fixed. Publisher count is the model&rsquo;s strongest signal, but trees can wobble for combinations that are rare in the training data.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer><span>SignalRank &middot; DATA 226 &middot; Team 10 &middot; Real GDELT data; Spark MLlib GBT (<span id="fChamp"></span>) exported to JSON and scored in your browser.</span><span>&ldquo;Matters&rdquo; means spreads to &ge;3 new publishers within 48 h, not societal importance.</span></footer>
+  </div>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Event details">
+  <button class="btn icon close" id="dClose" aria-label="Close">&times;</button>
+  <div id="dBody"></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<script src="js/gbt.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
